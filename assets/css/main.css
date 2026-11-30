@@ -209,7 +209,7 @@ input, select, textarea {
 		font-family: var(--f-body);
 		font-weight: 400;
 		font-size: 1rem;
-		line-height: 2.375;
+		line-height: 1.7;
 	}
 
 	a {
@@ -234,16 +234,15 @@ input, select, textarea {
 	}
 
 	p {
-		text-align: justify;
 		margin: 0 0 2rem 0;
 	}
 
 	h1, h2, h3, h4, h5, h6 {
-		font-family: var(--f-display);
-		font-weight: 900;
-		line-height: 1.5;
-		letter-spacing: 0.075em;
-		text-transform: uppercase;
+		font-family: var(--f-body);
+		font-weight: 600;
+		line-height: 1.25;
+		letter-spacing: 0;
+		text-transform: none;
 		margin: 0 0 1rem 0;
 	}
 
@@ -3013,7 +3012,7 @@ input, select, textarea {
 
 			header.major > p {
 				margin-top: 0;
-				text-align: center;
+				text-align: left;
 			}
 
 			header.major > .date {
@@ -3389,6 +3388,14 @@ input, select, textarea {
 
 		#intro h1, #intro h2, #intro h3, #intro h4, #intro h5, #intro h6 {
 			color: var(--c-on-photo);
+		}
+
+		/* The home-page title keeps the heavy capitals as a deliberate statement. */
+		#intro h1 {
+			font-family: var(--f-display);
+			font-weight: 900;
+			letter-spacing: 0.075em;
+			text-transform: uppercase;
 		}
 
 		#intro blockquote {
@@ -3838,7 +3845,7 @@ input, select, textarea {
 		}
 
 		#main > .post {
-			padding: 8rem 8rem 6rem 8rem ;
+			padding: 5rem 8rem 6rem 8rem ;
 		}
 
 			#main > .post header.major > .date {
@@ -4751,21 +4758,20 @@ input, select, textarea {
 .container {
   position: relative;
   text-align: center;
-  margin-bottom: -65px;
   margin-right: 10px;
 }
 
-/* Top right text */
-.top-right {
-  background: rgba(255, 255, 255, 0.75);
-  color = rgba(0, 0, 0, 1);
-  padding: 3.5px;
-  margin: 7px;
-  position: absolute;
-  top: 20px;
-  right: 9px;
+.container .image.main {
+  margin-bottom: 0;
+}
+
+/* Photo caption, set below the image */
+.photo-caption {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
   font-style: italic;
-  text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.2);
+  color: var(--c-ink-muted);
+  text-align: right;
 }
 
 .project-grid {
@@ -4857,7 +4863,6 @@ input, select, textarea {
 	display: grid;
 	grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr);
 	border: 1px solid var(--c-border-soft);
-	border-top: 0;
 	margin-bottom: 3.25rem;
 }
 
@@ -4919,7 +4924,7 @@ input, select, textarea {
 				padding: 1.1rem 1.4rem;
 				display: flex;
 				flex-direction: column;
-				justify-content: center;
+				justify-content: flex-start;
 			}
 
 				.pf-skill-name {
@@ -5299,8 +5304,8 @@ input, select, textarea {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 30px;
-			height: 30px;
+			width: 40px;
+			height: 40px;
 			border: 1px solid var(--c-border);
 			border-radius: 3px;
 			background: var(--c-surface-alt);

@@ -1,200 +1,90 @@
 ---
 layout: post
-title: "Dash Cutout Visualization"
+title: "A Review Tool for Multi-Wavelength Survey Images"
 date: 2025-02-13
 categories: data-science
 author: Jack Birkin
 ---
 
-## Overview
+## The problem
 
-This blog details how to build an interactive image viewer using **Dash**, designed to browse through **SPT3G and
-MeerKAT cutouts**. The viewer includes features for **navigation, reviewing images, adding notes, caching for
-performance**, and optimizing UI elements.
+The SPT-3G survey detects distant, dusty galaxies at millimeter wavelengths, but a detection on its
+own says little about what a source actually is. To decide which ones are worth following up with
+other telescopes, we need to look at each source in several other datasets, such as radio and
+far-infrared images. With more than a thousand sources in the SPT-3G catalog and several images per
+source, inspecting all these images inevitably becomes very time-consuming without a structured
+approach.
 
-Understanding the formation and evolution of high-redshift galaxies is crucial for piecing together the cosmic history
-of star formation and feedback mechanisms. SPT3G and MeerKAT data provide complementary insights: SPT3G reveals dusty,
-star-forming galaxies (DSFGs) at high redshifts through sub-millimeter emission, while MeerKAT offers deep radio imaging
-that can expose AGN activity, starburst-driven winds, and extended emission.
+## Approach
 
-By inspecting and annotating these cutouts side-by-side, we can identify companions, radio structures, and potential
-outflows, helping to select candidates for ALMA or JWST follow-up observations. This interactive Dash-based viewer
-facilitates rapid exploration, annotation, and comparison, accelerating scientific insights.
+I built a web app in Python, using Plotly Dash, that puts the catalog, the images and the team's
+notes in one place, and deployed it on AWS so that the whole team could reach it.
 
-## Project Structure
+### What the viewer does
 
-Ensure your project follows this structure:
+The home page shows the catalog as a table next to a map of the survey field with every source
+marked on it. This table can be searched by name, sorted, and filtered by redshift, brightness and
+spectral index, and the map updates to match. The points on the map can be colored by any of those
+properties.
 
-```
-SPT_HighZ_Analysis/
-├── data/
-│   ├── processed_cutouts/   # PNG images
-│   ├── notes.json           # JSON file to store notes
-│
-├── scripts/
-│   ├── image_viewer_dash.py # Dash app
-│
-├── assets/                  # Dash auto-served folder
-│   ├── (Optional) Store images here for automatic serving
-```
+  <figure class="figure figure-asis">
+    <img src="/images/cutout_viewer_catalog.jpg" alt="Catalog page of the cutout viewer">
+    <figcaption>The catalog page. The table can be searched and filtered, and each source is marked
+    on the map of the survey field on the right.
+    </figcaption>
+  </figure>
 
-## Setting Up Dash
+Clicking a row in the table or a point on the map opens the page for that source. This shows the
+cutout images from each telescope side-by-side, with the SPT detection drawn over each one as
+contours, along with a model fit to the source's brightness at each wavelength. A switch changes
+every image between its original resolution and a version convolved to match the SPT resolution,
+making the images directly comparable. Any image can be clicked to enlarge it.
 
-Install Dash if you haven't already:
+  <figure class="figure figure-asis">
+    <img src="/images/cutout_viewer_source.jpg" alt="Source page of the cutout viewer">
+    <figcaption>The page for a single source, showing images from each telescope with the SPT
+    detection overlaid as contours, alongside the model fit.
+    </figcaption>
+  </figure>
 
-```bash
-pip install dash dash-bootstrap-components flask-caching
-```
+Perhaps the most useful feature is that each source page has a notes box. Notes are saved per
+source, and the table marks which sources already have one, so the team can see what has been
+reviewed.
 
-## Building the Dash Viewer
+### How it is put together
 
-### 1. Initialize the Dash App
+The app is written entirely in Python. Dash provides the pages and the interactivity, pandas holds
+the catalog, astropy converts each source's sky coordinates into a position on the map, and
+Flask-Login handles the sign-in.
 
-```python
-import dash
-from dash import dcc, html, Input, Output, State
-import dash_bootstrap_components as dbc
-import os, json
+I converted the images from the telescopes' FITS files to PNG ahead of time, so the app only has to
+serve static files. The catalog is read once and cached. Notes are stored in a single JSON file
+keyed by source name.
 
-# Define paths
-image_dir = "../data/processed_cutouts"
-notes_file = "../data/notes.json"
-image_files = sorted([f for f in os.listdir(image_dir) if f.endswith(".png")])
+The table and the map are driven by a single callback, so a filter applied to one is always
+reflected in the other. Navigation works the same way from both. A simplified version of the
+navigation callback:
 
-# Load existing notes
-if os.path.exists(notes_file):
-    with open(notes_file, "r") as f:
-        notes = json.load(f)
-else:
-    notes = {}
+    def go_to_viewer(active_cell, clickData, visible_table_data):
+        if clickData:
+            source_name = clickData["points"][0]["customdata"]
+            return f"/viewer/{source_name}"
+        if active_cell:
+            source_name = visible_table_data[active_cell["row"]]["source_name"]
+            return f"/viewer/{source_name}"
+        return dash.no_update
 
-# Initialize Dash app
-app = dash.Dash(__name__, external_stylesheets=[dbc.themes.SANDSTONE])
-```
+I deployed the app on AWS. It ran on an EC2 instance, with the images and catalog stored on an
+attached EBS volume, separate from the code. CloudFront sat in front of the instance to give the
+team a stable address served over HTTPS, and I wrote a short Python script that restricted the
+instance's firewall so that it only accepted traffic arriving through CloudFront. One setting
+switches the app between running on my own machine and running on the server, so I could test
+changes locally before copying them across. Every page also sits behind a login, because the data
+belong to the collaboration.
 
-### 2. Layout Components
+## Outcome
 
-```python
-app.layout = dbc.Container([
-    html.H1("SPT3G & MeerKAT Cutout Viewer", style={"textAlign": "center"}),
-
-    html.Div([
-        html.Img(id="cutout-image", style={"width": "100%", "height": "600px", "object-fit": "contain"}),
-    ], style={"textAlign": "center"}),
-
-    html.Div([
-        dcc.Slider(
-            id="image-slider",
-            min=0,
-            max=len(image_files) - 1,
-            value=0,
-            marks={i: str(i + 1) for i in range(0, len(image_files), max(1, len(image_files) // 10))},
-            tooltip={"placement": "bottom", "always_visible": True},
-        )
-    ], style={"width": "50%", "margin": "auto"}),
-
-    html.Div([
-        html.H5("Review Notes:"),
-        dcc.Textarea(id="notes-text", placeholder="Enter your notes...",
-                     style={"width": "50%", "height": 150, "margin": "auto"}),
-        dbc.Button("Save Notes", id="save-button", color="primary", style={"marginTop": 10}),
-        html.Div(id="save-status", style={"marginTop": 10, "color": "green"}),
-    ], style={"display": "flex", "flexDirection": "column", "alignItems": "center"}),
-
-    html.Div([
-        dbc.ButtonGroup([
-            dbc.Button("Previous", id="prev-button", color="secondary", n_clicks=0),
-            dbc.Button("Next", id="next-button", color="secondary", n_clicks=0),
-        ], style={"marginTop": "20px", "textAlign": "center"}),
-    ], style={"display": "flex", "justify-content": "center"}),
-], fluid=True)
-```
-
-### 3. Callbacks for Image Navigation and Notes
-
-```python
-@app.callback(
-    Output("image-slider", "value"),
-    Input("prev-button", "n_clicks"),
-    Input("next-button", "n_clicks"),
-    State("image-slider", "value"),
-    prevent_initial_call=True
-)
-def navigate_image(prev_clicks, next_clicks, current_index):
-    ctx = dash.callback_context
-    if not ctx.triggered:
-        return current_index
-    button_id = ctx.triggered[0]["prop_id"].split(".")[0]
-
-    if button_id == "next-button" and current_index < len(image_files) - 1:
-        return current_index + 1
-    elif button_id == "prev-button" and current_index > 0:
-        return current_index - 1
-    return current_index
-
-
-@app.callback(
-    Output("cutout-image", "src"),
-    Output("image-label", "children"),
-    Output("notes-text", "value"),
-    Input("image-slider", "value")
-)
-def update_image(index):
-    image_name = image_files[index]
-    current_note = notes.get(image_name, "")
-    label = f"Showing: {image_name} ({index + 1}/{len(image_files)})"
-    return f"/assets/{image_name}", label, current_note
-
-
-@app.callback(
-    Output("save-status", "children"),
-    Input("save-button", "n_clicks"),
-    State("image-slider", "value"),
-    State("notes-text", "value"),
-    prevent_initial_call=True
-)
-def save_notes(n_clicks, index, note_text):
-    image_name = image_files[index]
-    notes[image_name] = note_text
-    with open(notes_file, "w") as f:
-        json.dump(notes, f, indent=4)
-    return "✅ Notes saved!"
-```
-
-## Running the App
-
-```bash
-python scripts/image_viewer_dash.py
-```
-
-Then open `http://127.0.0.1:8050` in your browser.
-
-## Performance Optimization
-
-1. **Caching Images**
-   ```python
-   from flask import send_from_directory, make_response
-   
-   @app.server.route("/images/<path:image_name>")
-   def serve_image(image_name):
-       response = make_response(send_from_directory(image_dir, image_name))
-       response.headers["Cache-Control"] = "public, max-age=86400"
-       return response
-   ```
-
-2. **Lazy Loading for Faster Browsing**
-   ```python
-   html.Img(id="cutout-image", loading="lazy", style={"width": "100%", "height": "600px"})
-   ```
-
-## Next Steps
-
-- Add a **grid view** for easier browsing.
-- Implement **filters for reviewed/unreviewed images**.
-- Deploy the app on **AWS or Heroku**.
-
-🚀 This interactive Dash app lets you efficiently browse, review, and annotate your SPT3G and MeerKAT cutouts! Happy
-analyzing!
-
-<a href="{{ '/' | relative_url }}portfolio.html" style="display: inline-block; padding: 6px 12px; background-color: #eee; color: #333; border-radius: 4px; text-decoration: none; font-size: 0.9em;">
-← Back to main site</a>
+The app went into use by a few dozen members of the collaboration, who could review sources in their
+own time and leave notes for each other. When I left astronomy, my colleagues took over running it,
+and as far as I know it is still in use. The data are private, but the code is
+[public on GitHub](https://github.com/jbirkin/image-viewer-dash).

@@ -10,3 +10,9 @@ _site/
 # Editor / OS cruft
 .idea/
 .DS_Store
+
+# Claude Code instructions (local only)
+CLAUDE.md
+
+# To-do list (local only)
+OPEN.md

@@ -2,3 +2,19 @@ title: "Jack Birkin"
 baseurl: ""
 url: "https://jbirkin.github.io"
 #theme: jekyll-theme-minimal
+
+# Files Jekyll must not publish. In Jekyll 3 (used by GitHub Pages) this list
+# replaces the built-in one, so its defaults are repeated here.
+exclude:
+  - OPEN.md
+  - CLAUDE.md
+  - .sass-cache
+  - .jekyll-cache
+  - gemfiles
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor/bundle/
+  - vendor/cache/
+  - vendor/gems/
+  - vendor/ruby/
